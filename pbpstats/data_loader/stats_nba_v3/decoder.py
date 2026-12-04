@@ -99,6 +99,18 @@ BLANK_FLAGRANT_FREE_THROW_VERSION = "nba_blank_flagrant_free_throw_v1"
 # last free throw, so the possession ends before the turnover.
 VOIDED_SECOND_FREE_THROW_VERSION = "nba_voided_second_free_throw_v1"
 VOIDING_TURNOVERS = ("Lane Violation", "Offensive Goaltending")
+# NBA V3 records 136 turnovers from 2019-20 to 2026-27 with no subtype, which
+# V2 codes 0 and the original reads as no turnover, though each one's text
+# counts it ("(P1.T3)") and the box score counts all 136. Each has a foul by
+# the same player at its period and clock (130: 105 flagrant, 14 loose ball, 7
+# personal, 2 away from play, 2 flagrant with a technical) or a free throw by
+# the player's team there and no such foul (6). The 21 reviewed in
+# overrides record those as an offensive foul turnover and a lane violation.
+# In 11, none reviewed, the other team scores at that clock first, so the
+# turnover comes before its team's inbound; those keep the original's reading,
+# since 5 of them do not parse as turnovers.
+BLANK_TURNOVER_VERSION = "nba_blank_turnover_v1"
+BLANK_TURNOVER_COUNT = re.compile(r"\(P\d+\.T\d+\)")
 
 
 def live_play_by_play_url(game_id):
@@ -916,6 +928,8 @@ class DecodedV3:
                 event["sub_type"] = "Transition Take"
             if kind == "Turnover":
                 event["player3_id"] = roles.get("stealer")
+                if not subtype and self._blank_turnover(row, team):
+                    event["sub_type"] = self.label_rules[-1]["decoded"]
             elif kind == "Foul" and subtype in DOUBLE_FOULS and not non_roster:
                 match = DOUBLE_FOULS[subtype].fullmatch(row["description"].strip())
                 opponent = next(t for t in self.context.team_ids if t != team)
@@ -1333,6 +1347,49 @@ class DecodedV3:
             code=BLANK_FLAGRANT_FREE_THROW_VERSION, event_num=row["actionNumber"],
             foul_event_num=fouls[0]["actionNumber"], recorded="",
             decoded="Free Throw Flagrant {} of {}".format(attempt, total),
+        ))
+        return True
+
+    def _blank_turnover(self, row, team):
+        # A turnover without a subtype that its text counts: an offensive foul
+        # turnover when the same player fouls at its period and clock, else a
+        # lane violation when the player's team shoots a free throw there. Not
+        # when the other team scored there first, before the team's inbound.
+        if not self.context.game_id.startswith("00") or not BLANK_TURNOVER_COUNT.search(
+            row["description"]
+        ):
+            return False
+        opponent = next(t for t in self.context.team_ids if t != team)
+        position = {id(source): i for i, source in enumerate(self.raw_rows)}
+        if any(
+            position[id(source)] < position[id(row)]
+            and (
+                kind == "Made Shot"
+                or not source["description"].startswith("MISS ")
+                and re.fullmatch(r".*(\d) of \1", source["subType"])
+            )
+            for kind in ("Made Shot", "Free Throw")
+            for source in self._same_clock(row, kind, opponent)
+        ):
+            return False
+        fouls = [
+            source for source in self._same_clock(row, "Foul", team)
+            if source["personId"] == row["personId"]
+        ]
+        free_throws = self._same_clock(row, "Free Throw", team)
+        if fouls:
+            decoded, evidence = "Offensive Foul Turnover", dict(
+                foul_event_num=fouls[0]["actionNumber"]
+            )
+        elif free_throws:
+            decoded, evidence = "Lane Violation", dict(
+                free_throw_event_num=free_throws[0]["actionNumber"]
+            )
+        else:
+            return False
+        self.label_rules.append(dict(
+            code=BLANK_TURNOVER_VERSION, event_num=row["actionNumber"], recorded="",
+            decoded=decoded, **evidence,
         ))
         return True
 

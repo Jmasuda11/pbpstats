@@ -20,6 +20,7 @@ from copy import deepcopy
 from pbpstats.data_loader.stats_nba.possessions.loader import StatsNbaPossessionLoader
 from pbpstats.data_loader.stats_nba_v3.decoder import (
     BLANK_FLAGRANT_FREE_THROW_VERSION,
+    BLANK_TURNOVER_VERSION,
     TEAMLESS_EXCESS_TIMEOUT_VERSION,
     TEAMLESS_TECHNICAL_VERSION,
     TECHNICAL_FREE_THROW_VERSION,
@@ -149,6 +150,7 @@ class StatsNbaV3PossessionLoader(StatsNbaPossessionLoader):
                 TRANSITION_TAKE_FOUL_VERSION,
                 BLANK_FLAGRANT_FREE_THROW_VERSION,
                 VOIDED_SECOND_FREE_THROW_VERSION,
+                BLANK_TURNOVER_VERSION,
                 AND_ONE_CLOCK_VERSION,
             )
             if version in rules

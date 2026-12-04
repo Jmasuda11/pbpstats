@@ -1373,13 +1373,12 @@ def test_recorded_correction_moves_curry_technical_free_throw():
 
 @pytest.mark.parametrize("game, trip, code", [
     ("0022500775", [448, 450, 459, 451, 462], "reviewed_event_order"),
-    ("0022500944", [391, 393, 394, 396], "reviewed_event_subtype"),
     ("0022501070", [500, 503, 504, 505], "reviewed_event_subtype"),
     ("0022501079", [684, 686, 687, 688], "reviewed_event_subtype"),
 ])
 def test_recorded_corrections_from_video_review(game, trip, code):
-    # 0022500775 Q3 6:58: Ball's technical free throw came first. 0022500944 Q3
-    # 9:38: a lane violation turnover. 0022501070 Q3 2:27: replay made the foul a
+    # 0022500775 Q3 6:58: Ball's technical free throw came first. 0022501070 Q3
+    # 2:27: replay made the foul a
     # personal foul. 0022501079 Q4 8:09: Miller's lane violation gave Memphis the
     # ball.
     pbp = (DATA / f"stats_v3_{game}.json").read_bytes()
@@ -1459,7 +1458,7 @@ def test_recorded_corrections_for_other_rejections(game, recorded, trip, offense
      {1610612739: 108, 1610612741: 107}),
     ("0022400116", TeamHasBackToBackPossessionsException, [65, 68, 69], 1610612744,
      {1610612744: 96, 1610612740: 96}),
-    ("0022400313", TeamHasBackToBackPossessionsException, [530, 531, 532, 534, 535, 537],
+    ("0022400313", None, [530, 531, 532, 534, 535, 537],
      1610612758, {1610612759: 99, 1610612758: 98}),
     ("0022400326", V3DecodeError, [461, 466, 711, 712, 585, 473, 474, 475, 476], 1610612742,
      {1610612742: 102, 1610612764: 104}),
@@ -1481,7 +1480,8 @@ def test_recorded_corrections_from_2024_25_video_review(game, recorded, trip, of
     # 0022400013 Q2 5:51, 0022400834 Q3 11:17: a block caused a held ball, listed
     # in the league's order: miss, the jump-ball winner's team rebound, jump ball.
     # 0022400116 Q1 6:40, 0022400739 Q3 1:54: the jump ball's tip recipient.
-    # 0022400313 Q4 11:25: an offensive foul turnover. 0022400326 Q3 3:07: the
+    # 0022400313 Q4 11:25: an offensive foul turnover, which nba_blank_turnover_v1
+    # now decodes. 0022400326 Q3 3:07: the
     # technical free throw between two free throws.
     # 0022400345 Q4 0:19.1, 0022400758 Q1 3:39, 0022400862 Q2 1:06: a successful
     # challenge.
@@ -1491,8 +1491,9 @@ def test_recorded_corrections_from_2024_25_video_review(game, recorded, trip, of
     fetch = (lambda url: web.SavedResponse(live.read_bytes(), url)) if live.exists() else None
     # 0022400116's box score lists Brandon Boston without the "Jr." its rows use.
     aliases = {1630527: ["Boston Jr."]} if game == "0022400116" else None
-    with pytest.raises(recorded):
-        web.load_game(game, pbp, box, "recorded", aliases=aliases, fetch_live=fetch)
+    if recorded is not None:
+        with pytest.raises(recorded):
+            web.load_game(game, pbp, box, "recorded", aliases=aliases, fetch_live=fetch)
     loader = web.load_game(game, pbp, box, "recorded", aliases=aliases,
                            overrides=web.reviewed_overrides(ROOT, game, pbp), fetch_live=fetch)
     possession = next(p for p in loader.items if any(x.event_num == trip[0] for x in p.events))
@@ -1687,7 +1688,7 @@ def check_recorded_correction(game, recorded, trip, offense, counts):
     ("0022200325", TeamHasBackToBackPossessionsException, [396, 398, 399, 404, 402], 1610612742,
      {1610612742: 105, 1610612765: 107},
      [(404, "clock", "6:41"), (404, "is_transition_take_foul_ft", True)]),
-    ("0022200363", TeamHasBackToBackPossessionsException, [624, 627, 626, 629], 1610612753,
+    ("0022200363", None, [624, 627, 626, 629], 1610612753,
      {1610612746: 103, 1610612753: 103}, [(629, "is_lane_violation", True)]),
     ("0022200473", TeamHasBackToBackPossessionsException, [150, 152, 153, 158], 1610612742,
      {1610612750: 91, 1610612742: 91}, [(158, "is_possession_ending_event", True)]),
@@ -1744,17 +1745,17 @@ def test_recorded_corrections_from_2022_23_review(game, recorded, trip, offense,
      {1610612753: 100, 1610612737: 100}, [(618, "is_possession_ending_event", False)]),
     ("0022100267", TeamHasBackToBackPossessionsException, [486, 487, 488, 490], 1610612739,
      {1610612739: 102, 1610612756: 101}, []),
-    ("0022100452", TeamHasBackToBackPossessionsException, [346, 348, 349], 1610612739,
+    ("0022100452", None, [346, 348, 349], 1610612739,
      {1610612739: 100, 1610612737: 99}, [(349, "is_lane_violation", True)]),
     ("0022100596", V3DecodeError, [81, 82, 86, 85], 1610612748,
      {1610612756: 98, 1610612748: 97}, [(82, "clock", "4:28")]),
     ("0022100718", TeamHasBackToBackPossessionsException, [185, 248], 1610612751,
      {1610612747: 94, 1610612751: 94}, [(248, "is_possession_ending_event", True)]),
-    ("0022100762", TeamHasBackToBackPossessionsException, [148, 149, 151], 1610612748,
+    ("0022100762", None, [148, 149, 151], 1610612748,
      {1610612738: 97, 1610612748: 96}, [(151, "is_no_turnover", False)]),
-    ("0022100819", TeamHasBackToBackPossessionsException, [297, 305, 300, 301, 303, 304],
+    ("0022100819", None, [297, 305, 300, 301, 303, 304],
      1610612740, {1610612745: 99, 1610612740: 99}, [(304, "is_lane_violation", True)]),
-    ("0022100830", TeamHasBackToBackPossessionsException, [682, 683, 685], 1610612750,
+    ("0022100830", None, [682, 683, 685], 1610612750,
      {1610612750: 103, 1610612758: 103}, [(685, "is_no_turnover", False)]),
     ("0022100865", TeamHasBackToBackPossessionsException,
      [176, 177, 178, 179, 181, 182, 183, 184], 1610612745,
@@ -1812,20 +1813,20 @@ def test_recorded_clock_from_2021_22_review():
 
 
 @pytest.mark.parametrize("game, recorded, trip, offense, counts, checks", [
-    ("0022000317", TeamHasBackToBackPossessionsException, [663, 664, 666, 667, 669], 1610612740,
+    ("0022000317", None, [663, 664, 666, 667, 669], 1610612740,
      {1610612758: 101, 1610612740: 102},
      [(347, "team_id", 1610612740), (669, "is_lane_violation", True)]),
-    ("0022000059", TeamHasBackToBackPossessionsException, [659, 661], 1610612766,
+    ("0022000059", None, [659, 661], 1610612766,
      {1610612742: 101, 1610612766: 101}, [(661, "is_no_turnover", False)]),
     ("0022000248", TeamHasBackToBackPossessionsException, [2, 4, 7, 8], 1610612756,
      {1610612756: 112, 1610612743: 112}, []),
     ("0022000319", TeamHasBackToBackPossessionsException, [620, 623, 624, 625], 1610612742,
      {1610612756: 99, 1610612742: 98},
      [(620, "is_away_from_play_foul", False), (653, "is_possession_ending_event", False)]),
-    ("0022000559", TeamHasBackToBackPossessionsException,
+    ("0022000559", None,
      [331, 365, 366, 347, 369, 370, 337, 371], 1610612757,
      {1610612764: 97, 1610612757: 98}, [(371, "is_no_turnover", False)]),
-    ("0022000597", TeamHasBackToBackPossessionsException, [451, 453, 455, 556], 1610612737,
+    ("0022000597", None, [451, 453, 455, 556], 1610612737,
      {1610612737: 87, 1610612739: 88}, [(556, "is_no_turnover", False)]),
     ("0022000729", TeamHasBackToBackPossessionsException, [334, 336, 337], 1610612747,
      {1610612749: 101, 1610612747: 102}, []),
@@ -2061,25 +2062,25 @@ def test_recorded_corrections_from_2019_20_review(game, trip, offense, counts, c
 @pytest.mark.parametrize("game, recorded, trip, offense, counts, checks", [
     ("0021900041", TeamHasBackToBackPossessionsException, [193, 195], 1610612754, {1610612765: 95, 1610612754: 95},
      [(195, "is_no_turnover", False), (629, "is_away_from_play_foul", True)]),
-    ("0021900058", TeamHasBackToBackPossessionsException, [196, 197, 198, 204, 208], 1610612738, {1610612749: 99, 1610612738: 100},
+    ("0021900058", None, [196, 197, 198, 204, 208], 1610612738, {1610612749: 99, 1610612738: 100},
      [(208, "is_no_turnover", False)]),
-    ("0021900074", TeamHasBackToBackPossessionsException, [185, 187], 1610612747, {1610612747: 110, 1610612742: 110},
+    ("0021900074", None, [185, 187], 1610612747, {1610612747: 110, 1610612742: 110},
      [(187, "is_no_turnover", False)]),
-    ("0021900103", TeamHasBackToBackPossessionsException, [27, 29], 1610612765, {1610612765: 96, 1610612752: 97},
+    ("0021900103", None, [27, 29], 1610612765, {1610612765: 96, 1610612752: 97},
      [(29, "is_no_turnover", False)]),
-    ("0021900115", TeamHasBackToBackPossessionsException, [350, 351, 354, 424], 1610612757, {1610612757: 103, 1610612746: 102},
+    ("0021900115", None, [350, 351, 354, 424], 1610612757, {1610612757: 103, 1610612746: 103},
      [(424, "is_no_turnover", False)]),
-    ("0021900138", TeamHasBackToBackPossessionsException, [61, 62, 64, 66], 1610612737, {1610612757: 111, 1610612737: 111},
+    ("0021900138", None, [61, 62, 64, 66], 1610612737, {1610612757: 111, 1610612737: 111},
      [(66, "is_no_turnover", False)]),
-    ("0021900148", TeamHasBackToBackPossessionsException, [503, 505, 507, 509], 1610612748, {1610612765: 97, 1610612748: 98},
+    ("0021900148", None, [503, 505, 507, 509], 1610612748, {1610612765: 97, 1610612748: 98},
      [(509, "is_no_turnover", False)]),
-    ("0021900156", TeamHasBackToBackPossessionsException, [556, 558], 1610612764, {1610612738: 107, 1610612764: 106},
+    ("0021900156", None, [556, 558], 1610612764, {1610612738: 107, 1610612764: 106},
      [(558, "is_no_turnover", False)]),
-    ("0021900206", TeamHasBackToBackPossessionsException, [120, 121, 122, 124], 1610612748, {1610612739: 102, 1610612748: 102},
+    ("0021900206", None, [120, 121, 122, 124], 1610612748, {1610612739: 102, 1610612748: 102},
      [(124, "is_no_turnover", False)]),
-    ("0021900243", TeamHasBackToBackPossessionsException, [140, 142], 1610612737, {1610612737: 105, 1610612750: 105},
+    ("0021900243", None, [140, 142], 1610612737, {1610612737: 105, 1610612750: 105},
      [(142, "is_no_turnover", False)]),
-    ("0021900289", TeamHasBackToBackPossessionsException, [194, 198, 204], 1610612740, {1610612760: 96, 1610612740: 96},
+    ("0021900289", None, [194, 198, 204], 1610612740, {1610612760: 96, 1610612740: 96},
      [(204, "is_no_turnover", False)]),
     ("0021900252", TeamHasBackToBackPossessionsException, [305, 307, 308], 1610612764, {1610612764: 109, 1610612743: 108},
      [(307, "is_possession_ending_event", False)]),
@@ -2104,8 +2105,8 @@ def test_recorded_corrections_from_2019_20_review(game, trip, offense, counts, c
 ])
 def test_back_to_back_corrections_from_2019_20_review(game, recorded, trip, offense, counts, checks):
     # 0021900041 to 0021900289 (11 games): the ball-handling team's loose ball or
-    # personal foul charged as a turnover V3 and V2 leave without a subtype,
-    # recorded as an offensive foul turnover, as in 0022000059; 0021900041 Q4 0:02
+    # personal foul charged as a turnover V3 and V2 leave without a subtype, which
+    # nba_blank_turnover_v1 decodes as an offensive foul turnover; 0021900041 Q4 0:02
     # and 0021900678 Q4 0:19.1: a last-two-minutes foul away from the play typed a
     # personal take foul. 0021900252 Q2 2:15: a rebound that ended in a held ball
     # before a jump ball violation. 0021901309 Q3 4:53: a lane violation voided

@@ -1,5 +1,6 @@
 """Versioned rules for NBA V3 labels and clocks: technical, flagrant and voided free throws,
-transition take fouls, and and-ones whose basket is recorded before its foul."""
+transition take fouls, turnovers recorded without a subtype, and and-ones whose basket is
+recorded before its foul."""
 
 import hashlib
 import json
@@ -12,6 +13,7 @@ from pbpstats.data_loader.stats_nba.possessions.loader import (
 from pbpstats.data_loader.stats_nba_v3 import StatsNbaV3PossessionLoader, V3Context, web
 from pbpstats.data_loader.stats_nba_v3.decoder import (
     BLANK_FLAGRANT_FREE_THROW_VERSION,
+    BLANK_TURNOVER_VERSION,
     TEAMLESS_EXCESS_TIMEOUT_VERSION,
     TEAMLESS_TECHNICAL_VERSION,
     TECHNICAL_FREE_THROW_VERSION,
@@ -29,7 +31,8 @@ WAS, CHI, TOR, MIN, OKC = 1610612764, 1610612741, 1610612761, 1610612750, 161061
 GSW, DEN, DET = 1610612744, 1610612743, 1610612765
 WNBA = "1022600001"
 RULES = (
-    AND_ONE_CLOCK_VERSION, BLANK_FLAGRANT_FREE_THROW_VERSION, TEAMLESS_EXCESS_TIMEOUT_VERSION,
+    AND_ONE_CLOCK_VERSION, BLANK_FLAGRANT_FREE_THROW_VERSION, BLANK_TURNOVER_VERSION,
+    TEAMLESS_EXCESS_TIMEOUT_VERSION,
     TEAMLESS_TECHNICAL_VERSION, TECHNICAL_FREE_THROW_VERSION, TRANSITION_TAKE_FOUL_VERSION,
     VOIDED_SECOND_FREE_THROW_VERSION,
 )
@@ -436,8 +439,9 @@ def test_voided_free_throw_rule_needs_the_violation_after_the_free_throw():
      [(629, "team_id", 1610612746), (630, "team_id", 1610612746)]),
     ("0022101135", [(TEAMLESS_EXCESS_TIMEOUT_VERSION, 644)], [643, 644], 1610612762,
      {1610612762: 94, 1610612746: 93}, [(644, "team_id", 1610612762)]),
-    ("0022200323", [(TEAMLESS_EXCESS_TIMEOUT_VERSION, 724)], [718, 719, 720, 723, 724],
-     1610612754, {1610612754: 112, 1610612758: 113}, [(724, "team_id", 1610612754)]),
+    ("0022200323", [(TEAMLESS_EXCESS_TIMEOUT_VERSION, 724), (BLANK_TURNOVER_VERSION, 501)],
+     [718, 719, 720, 723, 724], 1610612754, {1610612754: 113, 1610612758: 113},
+     [(724, "team_id", 1610612754)]),
     # 0022300866 Q3 4:03, 0022600002 Q2 4:12, 0022600089 Q1 8:10 and 0022600101
     # Q4 3:33: and-ones whose basket V3 records a second early. 0022600096 Q2
     # 9:59: a loose ball foul and Lyles' free throw as Gobert's basket, recorded
@@ -499,3 +503,38 @@ def test_recorded_games_decode_without_review(game, rules, trip, offense, counts
         assert getattr(next(x for x in loader.events if x.event_num == event), attribute) == value
     rows = json.loads(pbp)["game"]["actions"]
     assert sorted(i for x in loader.events for i in x.v3_source_indices) == list(range(len(rows)))
+
+
+@pytest.mark.parametrize("game, turnover, decoded, evidence, trip", [
+    # 0022200323 Q3 3:56: Monk's flagrant 1 foul, which replay upheld, charged as
+    # his turnover; never reviewed.
+    ("0022200323", 501, "Offensive Foul Turnover", ("foul_event_num", 486), [485, 486, 501]),
+    # 0022500944 Q3 9:38: Diabate's lane violation on Knueppel's second free throw,
+    # found on video review.
+    ("0022500944", 396, "Lane Violation", ("free_throw_event_num", 393), [391, 393, 394, 396]),
+])
+def test_counted_blank_turnover_ends_its_teams_possession(game, turnover, decoded, evidence, trip):
+    pbp = (DATA / f"stats_v3_{game}.json").read_bytes()
+    box = (DATA / f"stats_v3_boxscore_{game}.json").read_bytes()
+    loader = web.load_game(game, pbp, box, "recorded",
+                           overrides=web.reviewed_overrides(ROOT, game, pbp))
+    rule = next(d for d in loader.diagnostics
+                if d["code"] == BLANK_TURNOVER_VERSION and d["event_num"] == turnover)
+    assert (rule["decoded"], rule[evidence[0]]) == (decoded, evidence[1])
+    assert BLANK_TURNOVER_VERSION in loader.capabilities["extensions"]
+    possession = next(p for p in loader.items if p.events[-1].event_num == turnover)
+    assert [x.event_num for x in possession.events][-len(trip):] == trip
+    assert not possession.events[-1].is_no_turnover
+    following = loader.items[loader.items.index(possession) + 1]
+    assert following.offense_team_id != possession.offense_team_id
+
+
+def test_blank_turnover_after_the_other_teams_score_keeps_the_original_reading():
+    # 0022500288 Q3 1:11: Grant's two made free throws, then Portis' loose ball
+    # foul charged as a turnover before Milwaukee inbounded.
+    game = "0022500288"
+    pbp = (DATA / f"stats_v3_{game}.json").read_bytes()
+    box = (DATA / f"stats_v3_boxscore_{game}.json").read_bytes()
+    loader = web.load_game(game, pbp, box, "recorded", aliases={1642905: ["Hansen"]})
+    assert next(x for x in loader.events if x.event_num == 677).is_no_turnover
+    assert BLANK_TURNOVER_VERSION not in loader.capabilities.get("extensions", [])
