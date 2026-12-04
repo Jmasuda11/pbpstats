@@ -26,7 +26,7 @@ from tools.parity.scenarios import AWAY, HOME, e, encode_v3, wrap
 DATA = ROOT / "tests/parity/data/recorded_evidence"
 POR, PHX, SAC, NOP, UTA = 1610612757, 1610612756, 1610612758, 1610612740, 1610612762
 WAS, CHI, TOR, MIN, OKC = 1610612764, 1610612741, 1610612761, 1610612750, 1610612760
-GSW, DEN = 1610612744, 1610612743
+GSW, DEN, DET = 1610612744, 1610612743, 1610612765
 WNBA = "1022600001"
 RULES = (
     AND_ONE_CLOCK_VERSION, BLANK_FLAGRANT_FREE_THROW_VERSION, TEAMLESS_EXCESS_TIMEOUT_VERSION,
@@ -216,6 +216,28 @@ def test_recorded_2026_27_technical_free_throws_and_pre_2017_labels(game, rules,
     for event, attribute, value in checks:
         assert getattr(next(x for x in loader.events if x.event_num == event), attribute) == value
     assert loader.counts_by_team == counts
+
+
+def test_recorded_2026_27_official_timeout_decodes_without_review():
+    # 0022600264 Q2 1:58: the officials' timeout the live play-by-play records
+    # as New Orleans', inside the Pelicans' possession from their team rebound
+    # at 2:00 to Williamson's turnover at 1:46. V3 records it with no team.
+    game = "0022600264"
+    pbp = (DATA / f"stats_v3_{game}.json").read_bytes()
+    box = (DATA / f"stats_v3_boxscore_{game}.json").read_bytes()
+    live = (DATA / f"live_{game}.json").read_bytes()
+    assert web.reviewed_overrides(ROOT, game, pbp) is None
+    loader = web.load_game(
+        game, pbp, box, "recorded", fetch_live=lambda url: web.SavedResponse(live, url)
+    )
+    timeout = next(x for x in loader.events if x.event_num == 315)
+    assert (type(timeout).__name__, timeout.sub_type) == ("StatsNbaV3Timeout", "Official")
+    possession = next(p for p in loader.items if timeout in p.events)
+    assert possession.offense_team_id == NOP
+    assert [x.event_num for x in possession.events] == [314, 315, 316, 318, 319]
+    assert loader.counts_by_team == {DET: 96, NOP: 97}
+    rows = json.loads(pbp)["game"]["actions"]
+    assert sorted(i for x in loader.events for i in x.v3_source_indices) == list(range(len(rows)))
 
 
 def and_one(early=1, foul="Shooting", shooter=1, between=None):

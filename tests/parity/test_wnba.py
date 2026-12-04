@@ -139,7 +139,6 @@ def test_wnba_only_codes_are_recorded_for_wnba_and_never_for_nba(facts):
 @pytest.mark.parametrize(
     "label, code",
     [
-        (("Timeout", "Official"), (9, 4)),
         (("Timeout", "Reset"), (9, 6)),
         (("Free Throw", "Free Throw Clear Path 1 of 1"), (3, 40)),
     ],
@@ -150,6 +149,15 @@ def test_wnba_only_codes_decode_for_wnba_games_alone(label, code):
     assert v2_codes.CODES[label] == code
     with pytest.raises(V3DecodeError):
         decoded_sample(label, game_id="0022500001")
+
+
+def test_official_timeout_decodes_for_wnba_and_nba_games():
+    # Recorded in the WNBA 2025 exports and in NBA 2026-27 game 0022600264.
+    label = ("Timeout", "Official")
+    for game_id in (None, "0022600264"):
+        event = decoded_sample(label, game_id=game_id).projected[0]
+        assert (event["action_type"], event["sub_type"]) == label
+    assert v2_codes.CODES[label] == (9, 4)
 
 
 def test_g_league_game_ids_stay_rejected():

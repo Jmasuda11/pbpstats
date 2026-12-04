@@ -44,7 +44,7 @@ The season comparison is in [the season differential](v3-season-differential.md)
   - Offline over the 2025-26 captures, it parses 1,038 games, each with the corpus audit's credited possessions. Live fetches of `0022500089` and `0022500521` also match; the second needed its period-5 box score.
 - **WNBA:**
   - The adapter accepts WNBA game IDs, and the fetch tool requests them from `stats.wnba.com`.
-  - Three codes recorded only in WNBA data decode for WNBA games alone: official and reset timeouts, and a one-shot clear-path free throw.
+  - Three codes recorded only in WNBA data decode for WNBA games alone: official and reset timeouts, and a one-shot clear-path free throw. Since December 3, 2026, the official timeout decodes for NBA games too, after NBA 2026-27 game `0022600264` recorded one.
   - The paired 2025 exports and the season differential support `--season wnba-2025`.
   - Live, 9 of 12 WNBA 2026 playoff games parse with final scores equal to the box score. The other 3 are rejected for declared reasons.
   - One of the 9 uses a reviewed starter correction. The fetch tool supplies reviewed corrections as `V3Overrides`.

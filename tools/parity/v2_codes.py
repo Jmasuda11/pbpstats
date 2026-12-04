@@ -81,8 +81,9 @@ VIOLATIONS = {
 # Code 1 is V2's placeholder rebound, which the original's is_placeholder reads.
 REBOUNDS = {"Unknown": 0, "Normal Rebound": 1}
 # V3 records a short timeout in 2015-16, 2016-17 and again in 2026-27; V2 codes
-# it 2.
-TIMEOUTS = {"Regular": 1, "Short": 2, "Coach Challenge": 7}
+# it 2. The official timeout, recorded in WNBA 2025 and NBA 2026-27, takes the
+# paired WNBA export's 4; the original never reads a timeout's code.
+TIMEOUTS = {"Regular": 1, "Short": 2, "Coach Challenge": 7, "Official": 4}
 JUMP_BALLS = {"": 0, "Coach Challenge": 1}
 REPLAYS = {
     "Support Ruling": 0,
@@ -113,7 +114,7 @@ TECHNICAL_FREE_THROWS = {(1, 2): 21, (2, 2): 22}
 # as technical from its text.
 TECHNICAL_FREE_THROW = 16
 # Recorded only in the paired WNBA 2025 exports (tests/parity/paired-season-wnba-2025.json).
-WNBA_TIMEOUTS = {"Official": 4, "Reset": 6}
+WNBA_TIMEOUTS = {"Reset": 6}
 WNBA_CLEAR_PATH_FREE_THROWS = {(1, 1): 40}
 # Every supported subtype has recorded evidence in shot-vocabulary.json, and
 # the paired 2024-25 exports record exactly these codes. Other codes once used

@@ -258,8 +258,9 @@ VIOLATIONS = (
     "Double Lane",
 )
 REBOUNDS = ("Unknown", "Normal Rebound")
-# V3 records a short timeout in 2015-16, 2016-17 and again in 2026-27.
-TIMEOUTS = ("Regular", "Short", "Coach Challenge")
+# V3 records a short timeout in 2015-16, 2016-17 and again in 2026-27, and an
+# official timeout in the WNBA 2025 exports and NBA 2026-27 game 0022600264.
+TIMEOUTS = ("Regular", "Short", "Coach Challenge", "Official")
 JUMP_BALLS = ("", "Coach Challenge")
 REPLAYS = (
     "Support Ruling",
@@ -330,7 +331,7 @@ CLEAR_PATH_FREE_THROWS = {(1, 2), (2, 2)}
 TECHNICAL_FREE_THROWS = {(1, 2), (2, 2)}
 # Recorded only in the paired WNBA 2025 exports (tests/parity/paired-season-wnba-2025.json),
 # so they decode for WNBA games alone; NBA games still reject them.
-WNBA_TIMEOUTS = ("Official", "Reset")
+WNBA_TIMEOUTS = ("Reset",)
 WNBA_CLEAR_PATH_FREE_THROWS = {(1, 1)}
 # Every supported subtype has recorded evidence in shot-vocabulary.json. No
 # generic fallback.
